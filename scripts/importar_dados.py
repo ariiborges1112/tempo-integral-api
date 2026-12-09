@@ -2,10 +2,9 @@ import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-from app.database import get_db
+from app.database import db
 from scripts.inep_transformacao import processar_zips
 
 
@@ -16,7 +15,7 @@ def inserir_em_lotes(colecao, documentos: list, tamanho_lote: int = 5000):
         colecao.insert_many(documentos[i : i + tamanho_lote])
 
 
-def popular_programas_e_acompanhamentos(db, escolas: list):
+def popular_programas_e_acompanhamentos(escolas: list):
     programas = [
         {
             "codigo": "ETI_MEC",
@@ -42,7 +41,6 @@ def popular_programas_e_acompanhamentos(db, escolas: list):
     res_prog = db.programas.insert_many(programas)
     prog_ids = [str(pid) for pid in res_prog.inserted_ids]
 
-    # Vincula algumas escolas estaduais aos programas (relacionamento N:N)
     estaduais = [e["codigo_inep"] for e in escolas if e["dependencia_administrativa"] == "estadual"][:50]
     if estaduais:
         db.escolas.update_many(
@@ -50,7 +48,6 @@ def popular_programas_e_acompanhamentos(db, escolas: list):
             {"$set": {"programas_ids": prog_ids}},
         )
 
-    # Cria registos iniciais de acompanhamento (relacionamento 1:N)
     acompanhamentos = [
         {
             "escola_codigo_inep": cod,
@@ -69,20 +66,18 @@ def popular_programas_e_acompanhamentos(db, escolas: list):
 
 
 def main():
-    db = get_db()
-
-    print("1. A limpar coleções antigas...")
+    print("1. Limpando coleções antigas...")
     for nome in ["escolas", "infraestrutura", "matriculas", "programas", "acompanhamentos"]:
         db[nome].drop()
 
-    print("2. A extrair e transformar os ZIPs do INEP (CE)...")
+    print("2. Extraindo e transformando os ZIPs do INEP (CE)...")
     escolas, infra, matriculas = processar_zips("CE")
 
-    print("3. A inserir documentos no MongoDB...")
+    print("3. Inserindo documentos no MongoDB...")
     inserir_em_lotes(db.escolas, escolas)
     inserir_em_lotes(db.infraestrutura, infra)
     inserir_em_lotes(db.matriculas, matriculas)
-    popular_programas_e_acompanhamentos(db, escolas)
+    popular_programas_e_acompanhamentos(escolas)
 
     print("\nImportação concluída com sucesso!")
     for nome in ["escolas", "infraestrutura", "matriculas", "programas", "acompanhamentos"]:

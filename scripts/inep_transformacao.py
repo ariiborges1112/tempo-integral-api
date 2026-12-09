@@ -22,11 +22,16 @@ def ler_csv_do_zip(caminho_zip: Path) -> pd.DataFrame:
     with zipfile.ZipFile(caminho_zip, "r") as zf:
         candidatos = [
             nome for nome in zf.namelist()
-            if nome.lower().endswith(".csv") and "microdados_ed_basica" in nome.lower()
+            if nome.lower().endswith(".csv")
+            and (
+                "microdados_ed_basica" in nome.lower()
+                or "tabela_escola" in nome.lower()
+            )
         ]
         if not candidatos:
-            raise FileNotFoundError(f"Nenhum CSV principal encontrado dentro de {caminho_zip.name}")
+            raise FileNotFoundError(f"Nenhum CSV de escolas encontrado dentro de {caminho_zip.name}")
 
+        print(f"  -> Arquivo interno: {candidatos[0]}")
         with zf.open(candidatos[0]) as f:
             return pd.read_csv(
                 io.TextIOWrapper(f, encoding="latin1"),

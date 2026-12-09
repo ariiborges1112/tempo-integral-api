@@ -4,11 +4,10 @@ from pymongo import ASCENDING
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
-from app.database import get_db
+from app.database import db
 
 
 def main():
-    db = get_db()
     filtro_teste = {"ano": 2024, "codigo_municipio": "2304400"}  # Fortaleza
 
     # 1. Remove índices anteriores (exceto _id) para medir antes
